@@ -152,8 +152,15 @@ impl InlineQueryService {
         }
 
         let mut query_mut = query.clone();
+        let is_pin = try_parse_flag(&mut query_mut, "--pin");
         let is_random = try_parse_flag(&mut query_mut, "--random");
         let offset: i32 = inline_query.offset.parse().unwrap_or(0);
+
+        if is_pin {
+            return self
+                .handle_pinterest_inline(bot, inline_query, query_mut, from_id)
+                .await;
+        }
         crate::log!(
             "Inline query from {}: '{}', offset={}, random={}",
             from_id,
@@ -297,6 +304,140 @@ impl InlineQueryService {
             inline_query.from.username.as_deref(),
             &query_mut,
             answered && !search_results.is_empty() && search_response.error_type.is_none(),
+        );
+
+        Ok(())
+    }
+
+    /// Инлайн-поиск по Pinterest (флаг --pin). Отдаёт фото с прямым URL (i.pinimg.com).
+    async fn handle_pinterest_inline(
+        &self,
+        bot: &Bot,
+        inline_query: InlineQuery,
+        query: String,
+        from_id: i64,
+    ) -> ResponseResult<()> {
+        if query.trim().is_empty() {
+            let result = InlineQueryResultArticle::new(
+                "pin-empty",
+                "📌 Введите запрос для Pinterest",
+                InputMessageContent::Text(InputMessageContentText::new(
+                    "Введите запрос после --pin, например: --pin котики",
+                )),
+            );
+            let _ = bot
+                .answer_inline_query(inline_query.id.clone(), vec![result.into()])
+                .cache_time(0)
+                .is_personal(true)
+                .await;
+            return Ok(());
+        }
+
+        self.stats_service.increment_usage();
+
+        let pins = crate::services::pinterest_search::PinterestSearchService::global()
+            .search(&query, 30)
+            .await;
+
+        let (tag_up, tag_down) = {
+            let st = self.state.lock().unwrap();
+            st.tag_ratings
+                .get(&query)
+                .map(|r| (r.up, r.down))
+                .unwrap_or((0, 0))
+        };
+
+        let mut results: Vec<InlineQueryResult> = Vec::new();
+        for pin in &pins {
+            let url = match pin.item.url.parse() {
+                Ok(u) => u,
+                Err(_) => continue,
+            };
+            let thumb = match pin.item.thumbnail_url.parse() {
+                Ok(u) => u,
+                Err(_) => continue,
+            };
+
+            let mut caption = String::new();
+            if !pin.description.is_empty() {
+                caption.push_str(&format!("📌 {}\n\n", pin.description));
+            }
+            caption.push_str("📌 Pinterest");
+
+            let mut rows: Vec<Vec<teloxide::types::InlineKeyboardButton>> = Vec::new();
+            rows.push(vec![
+                teloxide::types::InlineKeyboardButton::callback(
+                    format!("👍 {}", tag_up),
+                    format!("rate:up:{}", encode_cb(&pin.item.id)),
+                ),
+                teloxide::types::InlineKeyboardButton::callback(
+                    format!("👎 {}", tag_down),
+                    format!("rate:down:{}", encode_cb(&pin.item.id)),
+                ),
+            ]);
+            if let Ok(pin_url) = pin.item.source_url.parse() {
+                rows.push(vec![teloxide::types::InlineKeyboardButton::url(
+                    "🔗 Открыть на Pinterest",
+                    pin_url,
+                )]);
+            }
+            let markup = teloxide::types::InlineKeyboardMarkup::new(rows);
+
+            {
+                let mut st = self.state.lock().unwrap();
+                st.inline_item_cache.insert(
+                    pin.item.id.clone(),
+                    crate::models::bot_state::InlineItemInfo {
+                        tag: query.clone(),
+                        btn_text: "🔗 Открыть на Pinterest".to_string(),
+                        btn_url: pin.item.source_url.clone(),
+                    },
+                );
+            }
+
+            let mut r = InlineQueryResultPhoto::new(pin.item.id.clone(), url, thumb)
+                .caption(caption)
+                .reply_markup(markup);
+            r = r.title(if pin.description.is_empty() {
+                "Pinterest".to_string()
+            } else {
+                pin.description.chars().take(100).collect()
+            });
+            results.push(r.into());
+        }
+
+        if results.is_empty() {
+            let result = InlineQueryResultArticle::new(
+                "pin-not-found",
+                "😕 Ничего не найдено на Pinterest",
+                InputMessageContent::Text(InputMessageContentText::new(format!(
+                    "По запросу «{}» пины не найдены.",
+                    query
+                ))),
+            );
+            let _ = bot
+                .answer_inline_query(inline_query.id.clone(), vec![result.into()])
+                .cache_time(0)
+                .is_personal(true)
+                .await;
+        } else {
+            let _ = bot
+                .answer_inline_query(inline_query.id.clone(), results)
+                .cache_time(60)
+                .is_personal(true)
+                .await;
+        }
+
+        {
+            let st = self.state.lock().unwrap();
+            st.save();
+        }
+
+        self.stats_service.record_request(
+            from_id,
+            inline_query.from.username.as_deref(),
+            &format!("{} --pin", query),
+            !pins.is_empty(),
         );
 
         Ok(())
@@ -485,6 +626,11 @@ fn source_markup(
     down: i32,
 ) -> teloxide::types::InlineKeyboardMarkup {
     crate::helpers::telegram_ui_helper::inline_markup_with_rating(item, &item.id, up, down)
+}
+
+fn encode_cb(id: &str) -> String {
+    use base64::Engine;
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(id.as_bytes())
 }
 
 #[allow(unused_imports)]

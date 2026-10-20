@@ -1,4 +1,4 @@
-﻿use crate::app_config::DEVELOPER_PROFILE_URL;
+use crate::app_config::DEVELOPER_PROFILE_URL;
 use crate::commands::broadcast::BroadcastService;
 use crate::helpers::telegram_escaper::escape_markdown_v2;
 use crate::helpers::user_input_helper::extract_user_id;
@@ -212,7 +212,7 @@ impl MessageCommandHandler {
 Чтобы использовать бота, откройте любой чат и введите:
 `@имя_бота ваш_запрос`
 
-⚡ Используйте флаг `--gif` для анимаций и `--random` для случайной картинки.
+⚡ Используйте флаг `--gif` для анимаций, `--random` для случайной картинки, `--pin` для поиска на Pinterest.
 🎲 Команда `/random тема` — «мне повезёт»: одна случайная картинка по теме.
 
 ⚠️ *Дисклеймер*
@@ -241,6 +241,7 @@ impl MessageCommandHandler {
 *Флаги поиска:*
 — `--gif` — искать анимации
 — `--random` — одна случайная картинка по теме
+— `--pin` — искать на Pinterest
 
 *Команды:*
 — `/random тема` — «мне повезёт»: случайная картинка
@@ -251,6 +252,7 @@ impl MessageCommandHandler {
 `@имя_бота котики`
 `@имя_бота dance --gif`
 `@имя_бота cyberpunk --random`
+`@имя_бота котики --pin`
 `/random лес`";
         bot.send_message(message.chat.id, help_text)
             .parse_mode(ParseMode::MarkdownV2)
@@ -759,9 +761,13 @@ ID: `{}`
                 };
                 bot.send_message(
                     message.chat.id,
-                    format!("🚫 *Чёрный список* \\({} слов\\)
+                    format!(
+                        "🚫 *Чёрный список* \\({} слов\\)
 
-{}", words.len(), body),
+{}",
+                        words.len(),
+                        body
+                    ),
                 )
                 .parse_mode(ParseMode::MarkdownV2)
                 .await?;
