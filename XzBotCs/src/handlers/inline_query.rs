@@ -200,12 +200,40 @@ impl InlineQueryService {
             query_mut
         );
 
-        let selected_items: Vec<BingImageResult> = if is_random && search_results.len() > 1 {
+        // Отсекаем «битые» ссылки: мёртвые, отдающие HTML/заглушку или обрезанные файлы.
+        // Уже закэшированные в Telegram (file_id) элементы повторно не проверяем.
+        let usable_items = self.filter_broken_images(search_results.clone()).await;
+
+        if usable_items.is_empty() {
+            let result = InlineQueryResultArticle::new(
+                "no-images",
+                "😕 Ничего не найдено",
+                InputMessageContent::Text(InputMessageContentText::new(format!(
+                    "По запросу «{}» не нашлось рабочих изображений. Попробуйте другой запрос.",
+                    query_mut
+                ))),
+            )
+            .description("Попробуйте переформулировать запрос");
+            let _ = bot
+                .answer_inline_query(inline_query.id.clone(), vec![result.into()])
+                .cache_time(0)
+                .is_personal(true)
+                .await;
+            self.stats_service.record_request(
+                from_id,
+                inline_query.from.username.as_deref(),
+                &query_mut,
+                false,
+            );
+            return Ok(());
+        }
+
+        let selected_items: Vec<BingImageResult> = if is_random && usable_items.len() > 1 {
             use rand::Rng;
-            let idx = rand::thread_rng().gen_range(0..search_results.len());
-            vec![search_results[idx].clone()]
+            let idx = rand::thread_rng().gen_range(0..usable_items.len());
+            vec![usable_items[idx].clone()]
         } else {
-            search_results.clone()
+            usable_items
         };
 
         // Тег для рейтинга — сам поисковый запрос; счётчики берём из состояния.
@@ -338,6 +366,14 @@ impl InlineQueryService {
         let pins = crate::services::pinterest_search::PinterestSearchService::global()
             .search(&query, 30)
             .await;
+        // Отсекаем «битые» пины, чтобы не отдавать мёртвые ссылки.
+        let pins = crate::services::image_validator::filter_items(
+            &self.http_client,
+            pins,
+            |pin| pin.item.url.as_str(),
+            crate::services::image_validator::CONCURRENCY,
+        )
+        .await;
 
         let (tag_up, tag_down) = {
             let st = self.state.lock().unwrap();
@@ -494,6 +530,68 @@ impl InlineQueryService {
                 .await;
         }
         Ok(())
+    }
+
+    /// Убирает из выдачи «битые» картинки: недоступные URL, HTML вместо картинки,
+    /// обрезанные/нечитаемые файлы. Элементы с готовым Telegram file_id пропускаем.
+    async fn filter_broken_images(&self, items: Vec<BingImageResult>) -> Vec<BingImageResult> {
+        if items.is_empty() {
+            return items;
+        }
+
+        let mut to_check: Vec<(usize, String)> = Vec::new();
+        {
+            let st = self.state.lock().unwrap();
+            for (index, item) in items.iter().enumerate() {
+                let has_file_id = st
+                    .preview_cache
+                    .get(&item.id)
+                    .map(|file_id| !file_id.is_empty())
+                    .unwrap_or(false)
+                    || st
+                        .watermark_file_ids
+                        .get(&item.id)
+                        .map(|file_id| !file_id.is_empty())
+                        .unwrap_or(false);
+                if !has_file_id {
+                    to_check.push((index, item.url.clone()));
+                }
+            }
+        }
+
+        if to_check.is_empty() {
+            return items;
+        }
+
+        let urls: Vec<String> = to_check.iter().map(|(_, url)| url.clone()).collect();
+        let verdicts = crate::services::image_validator::check_many(
+            &self.http_client,
+            &urls,
+            crate::services::image_validator::CONCURRENCY,
+        )
+        .await;
+
+        let mut broken: HashSet<usize> = HashSet::new();
+        for ((index, _), valid) in to_check.iter().zip(verdicts) {
+            if !valid {
+                broken.insert(*index);
+            }
+        }
+
+        if !broken.is_empty() {
+            crate::log!(
+                "Filtered {} broken image(s) out of {}",
+                broken.len(),
+                items.len()
+            );
+        }
+
+        items
+            .into_iter()
+            .enumerate()
+            .filter(|(index, _)| !broken.contains(index))
+            .map(|(_, item)| item)
+            .collect()
     }
 
     fn build_proxy_image_url(&self, image_url: &str) -> String {

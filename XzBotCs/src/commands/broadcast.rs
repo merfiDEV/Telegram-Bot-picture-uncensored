@@ -62,7 +62,13 @@ impl BroadcastService {
             .search_service
             .search_images_detailed(topic, 1, limit)
             .await;
-        let items = response.items;
+        let items = crate::services::image_validator::filter_items(
+            &self.http_client,
+            response.items,
+            |item| item.url.as_str(),
+            crate::services::image_validator::CONCURRENCY,
+        )
+        .await;
         if items.is_empty() {
             bot.send_message(
                 chat_id,

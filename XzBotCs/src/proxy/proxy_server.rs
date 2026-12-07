@@ -153,6 +153,19 @@ impl ProxyServer {
             }
         };
 
+        // Апстрим мог отдать HTML/мусор под видом картинки — не раздаём такое.
+        if !crate::services::image_validator::looks_like_image(&bytes) {
+            crate::log!("Proxy skipped broken image: {}", url);
+            write_text_response(
+                &mut stream,
+                502,
+                "Bad Gateway",
+                "Upstream image is broken",
+            )
+            .await;
+            return;
+        }
+
         let watermark_text = {
             let st = self.state.lock().unwrap();
             st.watermark_text.clone()
