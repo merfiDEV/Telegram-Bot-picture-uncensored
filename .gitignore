@@ -1,0 +1,6 @@
+.env
+deploy.env
+bot.log
+boot.log
+bot.pid
+*.pid
