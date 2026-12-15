@@ -161,18 +161,26 @@ end
 -------------------------------------------------------------------------------
 
 --- разобрать запрос: флаг --gif переключает выдачу на анимированные.
+local GIF_FLAGS = { '--gif', '—gif', '–gif' }
+
 local function parse_inline_query(raw)
     local text = trim(raw or '')
-    if text:sub(1, 5):lower() == '--gif' then
-        local rest = text:sub(6)
-        if rest == '' or rest:match('^%s') then
-            return trim(rest), 'gif'
+    for _, flag in ipairs(GIF_FLAGS) do
+        local flag_length = #flag
+        if text:sub(1, flag_length):lower() == flag then
+            local rest = text:sub(flag_length + 1)
+            if rest == '' or rest:match('^%s') then
+                return trim(rest), 'gif'
+            end
         end
     end
-    if text:sub(-5):lower() == '--gif' then
-        local rest = text:sub(1, -6)
-        if rest == '' or rest:match('%s$') then
-            return trim(rest), 'gif'
+    for _, flag in ipairs(GIF_FLAGS) do
+        local flag_start = #text - #flag + 1
+        if flag_start > 0 and text:sub(flag_start):lower() == flag then
+            local rest = text:sub(1, flag_start - 1)
+            if rest == '' or rest:match('%s$') then
+                return trim(rest), 'gif'
+            end
         end
     end
     return text, 'photo'
