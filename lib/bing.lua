@@ -259,7 +259,7 @@ function Bing:_async(query, first, count, mode)
 end
 
 --- разобрать HTML-фрагмент в список картинок.
--- mode = 'gif' оставляет только анимированные, 'photo' — только статичные.
+-- mode = 'gif' оставляет только .gif, 'photo' — только статичные.
 function Bing:_parse(html, mode)
     local want_gif = mode == 'gif'
     local items, seen = {}, {}
@@ -274,7 +274,7 @@ function Bing:_parse(html, mode)
                 and not murl:lower():match('%.svg[%?#]?') then
                 local kind = media_kind(murl)
                 local key = tostring(obj.md5 or short_hash(murl))
-                if not seen[key] and (want_gif and kind ~= 'photo' or not want_gif and kind == 'photo') then
+                if not seen[key] and (want_gif and kind == 'gif' or not want_gif and kind == 'photo') then
                     seen[key] = true
                     local title = (obj.t or obj.desc or murl):gsub('%s+', ' ')
                     local photo = (self.photo_mode == 'orig' and photo_friendly(murl)) and murl or turl
