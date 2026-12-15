@@ -161,7 +161,7 @@ end
 -------------------------------------------------------------------------------
 
 --- разобрать запрос: флаг --gif переключает выдачу на анимированные.
-local GIF_FLAGS = { '--gif', '—gif', '–gif' }
+local GIF_FLAGS = { '--gif', '-gif', '—gif', '–gif' }
 
 local function parse_inline_query(raw)
     local text = trim(raw or '')
