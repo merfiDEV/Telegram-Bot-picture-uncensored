@@ -11,10 +11,12 @@
    ещё вниз                → и так до конца выдачи
 ```
 
-Флаг `--gif` переключает выдачу на анимации, а без него гифки отсеиваются:
+Флаг `--gif` переключает выдачу на анимации и может стоять в начале или конце
+запроса, а без него гифки отсеиваются:
 
 ```
 @velikiarbyz_bot --gif коты    → только гифки (и mp4-анимации), тоже с пагинацией
+@velikiarbyz_bot коты --gif    → то же самое
 ```
 
 ## Флаги запроса
@@ -22,9 +24,9 @@
 | Запрос | Что вернёт |
 |---|---|
 | `коты` | только статичные картинки (gif/mp4 вырезаются) |
-| `--gif коты` | только анимации: `InlineQueryResultGif` для `.gif`, `InlineQueryResultMpeg4Gif` для `.mp4` |
+| `--gif коты` или `коты --gif` | только анимации: `InlineQueryResultGif` для `.gif`, `InlineQueryResultMpeg4Gif` для `.mp4` |
 
-Флаг распознаётся в начале запроса, регистр не важен (`--GIF` тоже работает).
+Флаг распознаётся в начале или конце запроса, регистр не важен (`--GIF` тоже работает).
 Для гифок Bing дополнительно просят фильтр `qft=+filterui:photo-animatedgif`,
 но финальная проверка всё равно по расширению оригинала — в гиф-выдаче Bing
 подмешивает обычные превью и видео.
@@ -32,13 +34,14 @@
 ## Что внутри
 
 ```
-bot.lua            — хендлеры: инлайн-запрос, /start|/help, выбор картинки
+core/bot.lua       — обработчики Telegram: инлайн-запрос, /start|/help
 lib/bing.lua       — скрейпер Bing: сессия с cookies, парсер выдачи, кэш страниц
-lib/log.lua        — лог в stdout и bot.log
-.env.example       — конфиг
-run.sh             — запуск на переднем плане
-start.sh / stop.sh — запуск в фоне и остановка
-deploy.sh          — выкладка на сервер и перезапуск
+lib/log.lua        — логирование в stdout и bot.log
+scripts/run.sh     — запуск на переднем плане
+scripts/start.sh   — запуск в фоне
+scripts/stop.sh    — остановка
+scripts/deploy.sh  — выкладка на сервер и перезапуск
+.env.example       — пример конфигурации
 ```
 
 Ключевой момент — пагинация инлайн-режима. В `answerInlineQuery` бот возвращает
@@ -69,12 +72,12 @@ $EDITOR .env          # вписать BOT_TOKEN
 Запуск:
 
 ```bash
-./start.sh     # в фоне, pid в bot.pid, лог в bot.log
-./stop.sh      # остановить
-./run.sh       # на переднем плане (для systemd / отладки)
+./scripts/start.sh  # в фоне, pid в bot.pid, лог в bot.log
+./scripts/stop.sh   # остановить
+./scripts/run.sh    # на переднем плане (для systemd / отладки)
 ```
 
-`run.sh` сам подхватывает локальное дерево LuaRocks (`eval "$(luarocks path --local)"`),
+`scripts/run.sh` сам подхватывает локальное дерево LuaRocks (`eval "$(luarocks path --local)"`),
 так что ставить пакеты через `sudo` не нужно.
 
 ## Настройка в @BotFather
@@ -106,7 +109,7 @@ EOF
 Обновить код и перезапустить одной командой (запускается с локальной машины):
 
 ```bash
-./deploy.sh
+./scripts/deploy.sh
 ```
 
 Скрипт копирует проект в `~/Velikiarbyz`, останавливает старый процесс и
@@ -115,8 +118,8 @@ EOF
 Полезное на сервере:
 
 ```bash
-bash ~/Velikiarbyz/start.sh     # запуск в фоне (setsid + termux-wake-lock)
-bash ~/Velikiarbyz/stop.sh      # остановка
+bash ~/Velikiarbyz/scripts/start.sh  # запуск в фоне (setsid + termux-wake-lock)
+bash ~/Velikiarbyz/scripts/stop.sh   # остановка
 tail -f ~/Velikiarbyz/bot.log   # лог
 ```
 

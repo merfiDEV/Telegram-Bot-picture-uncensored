@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/.."
 
 if command -v tmux >/dev/null 2>&1 && tmux has-session -t velikiarbyz 2>/dev/null; then
     tmux kill-session -t velikiarbyz
@@ -19,5 +20,5 @@ if [ -f bot.pid ]; then
     fi
     rm -f bot.pid
 else
-    pkill -f "lua bot.lua" 2>/dev/null && echo "Остановлен" || echo "Не запущен"
+    pkill -f "lua core/bot.lua" 2>/dev/null && echo "Остановлен" || echo "Не запущен"
 fi

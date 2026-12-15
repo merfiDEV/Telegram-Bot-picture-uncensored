@@ -4,10 +4,11 @@
     Использование в любом чате:  @botname коты   → появляется сетка картинок,
     а при прокрутке Telegram сам просит у бота следующую страницу (offset).
 
-    Запуск: ./run.sh   (токен в .env, см. .env.example)
+    Запуск: ./scripts/run.sh   (токен в .env, см. .env.example)
 ]]
 
-local BOT_DIR = (debug.getinfo(1, 'S').source:sub(2):match('^(.*)[/\\]') or '.')
+local SCRIPT_DIR = (debug.getinfo(1, 'S').source:sub(2):match('^(.*)[/\\]') or '.')
+local BOT_DIR = SCRIPT_DIR:match('^(.*)[/\\]core$') or (SCRIPT_DIR == 'core' and '.' or SCRIPT_DIR)
 
 package.path = table.concat({
     BOT_DIR .. '/?.lua',
@@ -162,10 +163,15 @@ end
 --- разобрать запрос: флаг --gif переключает выдачу на анимированные.
 local function parse_inline_query(raw)
     local text = trim(raw or '')
-    local prefix = text:sub(1, 5):lower()
-    if prefix == '--gif' then
+    if text:sub(1, 5):lower() == '--gif' then
         local rest = text:sub(6)
         if rest == '' or rest:match('^%s') then
+            return trim(rest), 'gif'
+        end
+    end
+    if text:sub(-5):lower() == '--gif' then
+        local rest = text:sub(1, -6)
+        if rest == '' or rest:match('%s$') then
             return trim(rest), 'gif'
         end
     end
