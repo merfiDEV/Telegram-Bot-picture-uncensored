@@ -208,6 +208,25 @@ function Bing.new(opts)
     }, Bing)
 end
 
+--- вписать ADLT=... в cookie SRCHHPGUSR, сохранив остальные её поля.
+-- Bing игнорирует query-параметр adlt, если в этой cookie не выставлен ADLT.
+local function with_adlt(existing, value)
+    local parts, updated = {}, false
+    if type(existing) == 'string' then
+        for part in existing:gmatch('[^&]+') do
+            if part:match('^ADLT=') then
+                part = 'ADLT=' .. value
+                updated = true
+            end
+            parts[#parts + 1] = part
+        end
+    end
+    if not updated then
+        parts[#parts + 1] = 'ADLT=' .. value
+    end
+    return table.concat(parts, '&')
+end
+
 function Bing:_cookie_header()
     local parts = {}
     for name, value in pairs(self.jar) do
@@ -242,7 +261,11 @@ function Bing:_async(query, first, count, mode)
         url = url .. '&qft=%2Bfilterui%3Aphoto-animatedgif'
     end
     if self.safe_search then
-        url = url .. '&adlt=' .. self.safe_search
+        local adlt = tostring(self.safe_search):lower()
+        url = url .. '&adlt=' .. adlt
+        -- сам по себе ?adlt=off Bing часто игнорирует: фильтр реально
+        -- снимается только cookie SRCHHPGUSR с ADLT=OFF.
+        self.jar['SRCHHPGUSR'] = with_adlt(self.jar['SRCHHPGUSR'], adlt:upper())
     end
     local headers = {
         ['User-Agent'] = UA,
