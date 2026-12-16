@@ -60,7 +60,7 @@ local api = telegram.configure(token, setting('BOT_DEBUG') == '1')
 local PER_PAGE = tonumber(setting('RESULTS_PER_PAGE', '35'))
 local CACHE_TTL = tonumber(setting('BING_CACHE_TTL', '300'))
 local CACHE_TIME = tonumber(setting('TELEGRAM_CACHE_TIME', '60'))
-local SAFE_SEARCH = setting('BING_SAFE_SEARCH', '')
+local SAFE_SEARCH = setting('BING_SAFE_SEARCH', 'off')
 
 local bing = Bing.new({
     per_page = PER_PAGE,

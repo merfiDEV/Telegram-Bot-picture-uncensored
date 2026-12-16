@@ -142,7 +142,7 @@ tail -f ~/Velikiarbyz/bot.log   # лог
 | `RESULTS_PER_PAGE` | `35` | картинок на страницу (Bing отдаёт максимум 35, Telegram принимает до 50) |
 | `BING_CACHE_TTL` | `300` | сколько секунд держать страницу выдачи в памяти |
 | `TELEGRAM_CACHE_TIME` | `60` | сколько Telegram может кэшировать ответ инлайн-запроса |
-| `BING_SAFE_SEARCH` | пусто | `off` / `moderate` / `strict` — фильтр Bing |
+| `BING_SAFE_SEARCH` | `off` | `off` / `moderate` / `strict` — фильтр Bing (`off` — выдача 18+ разрешена) |
 | `BING_PHOTO_MODE` | `orig` | `orig` — отправлять оригинал (лучшее качество), `thumb` — превью с CDN Bing (лёгкое и надёжное) |
 | `BOT_DEBUG` | `0` | `1` — печатать тела запросов к Telegram API |
 | `BOT_LOG_FILE` | `bot.log` | путь к логу |
