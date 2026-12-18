@@ -35,7 +35,7 @@ end
 local UA = table.concat({
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
     'AppleWebKit/537.36 (KHTML, like Gecko)',
-    'Chrome/131.0.0.0 Safari/537.36',
+    'Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
 }, ' ')
 
 local ENTITIES = {
@@ -215,10 +215,11 @@ local function with_adlt(existing, value)
     if type(existing) == 'string' then
         for part in existing:gmatch('[^&]+') do
             if part:match('^ADLT=') then
-                part = 'ADLT=' .. value
+                parts[#parts + 1] = 'ADLT=' .. value
                 updated = true
+            else
+                parts[#parts + 1] = part
             end
-            parts[#parts + 1] = part
         end
     end
     if not updated then
